@@ -1,0 +1,321 @@
+#!/usr/bin/perl
+require "../lib/test_lib.pl";
+require "../cases/mount_test";
+
+sub check_memory_only_correct_file_op {
+    local($line);
+    local($i);
+    local($condition);
+
+    &change_dir($g_test_dir_path);
+
+    # file creation
+    &execute("touch file");
+    &execute("chown awang.awang file");
+    &file_presence_or_error("file", "can't create file");
+    $condition = "file creation";
+    &check_link_count("file", 1, $condition);
+    &check_link_count(".", 3, $condition);
+    
+    # file removal
+    &execute("rm file");
+    &file_absence_or_error("file", "can't remove file");
+    &check_link_count(".", 3, "file removal");
+
+    # file creation
+    &execute("touch file");
+    &execute("chown awang.awang file");
+    &file_presence_or_error("file", "can't create file");
+    $condition = "file creation"
+    &check_link_count("file", 1, $condition);
+    &check_link_count(".", 3, $condition);
+
+    # file move
+    &move_file("file", "file2");
+    &file_presence_or_error("file2", "can't move file");
+    &file_absence_or_error("file", "can't move file");
+    $condition = "after moving file to file2";
+    &check_link_count("file2", 1, $condition);
+    &check_link_count(".", 3, $condition);
+
+    # move the file back
+    &move_file("file2", "file");
+    &file_presence_or_error("file", "can't move file");
+    &file_absence_or_error("file2", "can't move file");
+    $condition = "after moving file2 to file";
+    &check_link_count("file", 1, $condition);
+    &check_link_count(".", 3, $condition);
+
+    # file creation under sub directory
+    &make_dir("dir");
+    &change_dir("dir");
+    &execute("touch sub_dir_file");
+    &execute("chown awang.awang sub_dir_file");
+    &file_presence_or_error("sub_dir_file", "can't create file");
+    $condition = "sub_dir_file creation";
+    &check_link_count("sub_dir_file", 1, $condition);
+    &check_link_count(".", 2, $condition);
+    
+    # file removal under sub directory
+    &execute("rm sub_dir_file");
+    &file_absence_or_error("sub_dir_file", "can't remove file");	
+    &check_link_count(".", 2, "sub_dir_file removal");
+    
+    # create again
+    &execute("touch sub_dir_file");
+    &execute("chown awang.awang sub_dir_file");
+    &file_presence_or_error("sub_dir_file", "can't create file");
+    $condition = "sub_dir_file creation";
+    &check_link_count("sub_dir_file", 1, $condition);
+    &check_link_count(".", 2, $condition);
+    
+    # move file from subdirectory to root
+    &move_file("sub_dir_file", "..");
+    &file_absence_or_error("sub_dir_file", "can't move sub_dir_file");
+    &file_presence_or_error("../sub_dir_file", "can't move sub_dir_file");
+    $condition = "after moving sub_dir_file to root";
+    &check_link_count(".", 2, $condition);
+    &check_link_count("../sub_dir_file", 1, $condition);
+    &check_link_count("..", 4, $condition);
+	
+    # move file from root to subdirectory
+    &move_file("../sub_dir_file", ".");
+    &file_presence_or_error("sub_dir_file", "can't move sub_dir_file");
+    &file_absence_or_error("../sub_dir_file", "can't move sub_dir_file");
+    $condition = "moving ../sub_dir_file to .";
+    &check_link_count(".", 2, $condition);
+    &check_link_count("sub_dir_file", 1, $condition);
+    &check_link_count("..", 4, $condition);
+    
+    # write < 1 page
+    &change_dir("..");
+    open(FILE_HANDLE, ">file");
+    print FILE_HANDLE "1\n";
+    close(FILE_HANDLE);
+
+    # read < 1 page
+    open(FILE_HANDLE, "<file");
+    $line = <FILE_HANDLE>;
+    if ($line ne "1\n") {
+	case_failed;
+	die("read write < 1 page failed");
+    }
+    close(FILE_HANDLE);
+
+    # file append to exercise seek < 1 page
+    open(FILE_HANDLE, ">>file");
+    print FILE_HANDLE "2\n";
+    close(FILE_HANDLE);
+
+    open(FILE_HANDLE, "<file");
+    $line = <FILE_HANDLE>;
+    if ($line ne "1\n") {
+	case_failed;
+	die("file append < 1 page failed");
+    }
+    $line = <FILE_HANDLE>;
+    if ($line ne "2\n") {
+	case_failed;
+	die("file append < 1 page failed");
+    }
+    close(FILE_HANDLE);
+    
+
+    # write > 1 page
+    open(FILE_HANDLE, ">file");
+    for ($i = 0; $i < 500; $i++) {
+	print FILE_HANDLE "123456789\n";
+    }
+    close(FILE_HANDLE);
+
+    # read > 1 page
+    open(FILE_HANDLE, "<file");
+    for ($i = 0; $i < 500; $i++) {
+	$line = <FILE_HANDLE>;
+	if ($line ne "123456789\n") {
+	    case_failed;
+	    die("read write > 1 page failed $line");
+	}
+    }
+    close(FILE_HANDLE);
+
+    # file append to exercise seek > 1 page
+    open(FILE_HANDLE, ">>file");
+    print FILE_HANDLE "987654321\n";
+    close(FILE_HANDLE);
+
+    open(FILE_HANDLE, "<file");
+    for ($i = 0; $i < 500; $i++) {
+	$line = <FILE_HANDLE>;
+	if ($line ne "123456789\n") {
+	    case_failed;
+	    die("append > 1 page failed");
+	}
+    }
+
+    $line = <FILE_HANDLE>;
+    if ($line ne "987654321\n") {
+	case_failed;
+	die("append > 1 page failed");
+    }
+    close(FILE_HANDLE);
+
+    # move and replace to exercise truncate
+    open(FILE_HANDLE, ">file");
+    print FILE_HANDLE "1\n";
+    close(FILE_HANDLE);
+    &file_presence_or_error("file", "can't create file");
+
+    open(FILE_HANDLE, ">file2");
+    print FILE_HANDLE "2\n";
+    close(FILE_HANDLE);
+    &file_presence_or_error("file2", "can't create file2");
+
+    open(FILE_HANDLE, ">dir/sub_dir_file");
+    print FILE_HANDLE "3\n";
+    close(FILE_HANDLE);
+    &file_presence_or_error("dir/sub_dir_file", 
+			    "can't create dir/sub_dir_file");
+
+    &execute("mv file file2");
+    &file_absence_or_error("file", "can't move file");
+    &file_presence_or_error("file2", "can't move file2");
+    open(FILE_HANDLE, "<file2");
+    $line = <FILE_HANDLE>;
+    if ($line ne "1\n") {
+	case_failed;
+	die("move replacement failed");
+    }
+    close(FILE_HANDLE);
+
+    &execute("mv file2 dir/sub_dir_file");
+    &file_absence_or_error("file", "can't move file");
+    &file_presence_or_error("dir/sub_dir_file", "can't move dir/sub_dir_file");
+    open(FILE_HANDLE, "<dir/sub_dir_file");
+    $line = <FILE_HANDLE>;
+    if ($line ne "1\n") {
+	case_failed;
+	die("move replacement across directory failed");
+    }
+    close(FILE_HANDLE);
+}
+
+sub check_memory_only_incorrect_file_op {	
+    # remove non existing file
+    &change_dir($g_test_dir_path);
+
+    &execute_should_fail("rm bogus");
+
+    # move file to itself
+    &execute("touch file");
+    &file_presence_or_error("file", "can't create file");
+    &execute_should_fail("mv file file");
+
+    # move dir to a file
+    &make_dir("dir");
+    &execute_should_fail("mv dir file");
+}
+
+sub check_memory_and_disk_correct_file_op {
+    &check_memory_only_correct_file_op;
+    # TODO need to check the segment table data structure
+}
+
+sub check_memory_and_disk_incorrect_file_op {
+    &check_memory_only_incorrect_file_op;
+    # TODO need to check the segment table data structure
+}
+
+sub memory_only_correct_file_op_case {
+    &case_begin("memory only correct file operation case");
+    &create_memory_only_cfs;
+    &insert_cfs_module;
+    &mount_memory_only_cfs;
+    
+    &check_memory_only_correct_file_op;
+    
+    # clean up
+    &execute("rm -fr $g_test_dir_path/*");
+    &change_dir("$g_test_dir_path/..");
+    &umount_cfs;
+    &remove_cfs_module;
+    &case_passed;
+}
+
+sub memory_and_disk_correct_file_op_case {
+    &case_begin("memory and disk correct file operation case");
+    &create_memory_and_disk_cfs;
+    &insert_cfs_module;
+    &mount_memory_and_disk_cfs;
+    
+    &check_memory_and_disk_correct_file_op;
+    
+    # clean up
+    &execute("rm -fr $g_test_dir_path/*");
+    &change_dir("$g_test_dir_path/..");
+    &umount_cfs;
+    &remove_cfs_module;
+    &case_passed;
+}
+
+sub memory_only_incorrect_file_op_case {
+    &case_begin("memory only incorrect file operation case");
+    &create_memory_only_cfs;
+    &insert_cfs_module;
+    &mount_memory_only_cfs;
+
+    &check_memory_only_incorrect_file_op;
+    
+    # clean up
+    &execute("rm -fr $g_test_dir_path/*");
+    &change_dir("$g_test_dir_path/..");
+    &umount_cfs;
+    &remove_cfs_module;
+    &case_passed;
+}
+
+sub memory_and_disk_incorrect_file_op_case {
+    &case_begin("memory and disk incorrect file operation case");
+    &create_memory_and_disk_cfs;
+    &insert_cfs_module;
+    &mount_memory_and_disk_cfs;
+    
+    &check_memory_and_disk_incorrect_file_op;
+    
+    # clean up
+    &execute("rm -fr $g_test_dir_path/*");
+    &change_dir("$g_test_dir_path/..");
+    &umount_cfs;
+    &remove_cfs_module;
+    &case_passed;
+}
+
+sub ext2_file_op_case {
+    &case_begin("ext2 file operation case");
+
+    &change_dir("$g_test_dir_path");
+    &make_dir("lost+found");
+    &check_memory_only_correct_file_op; # TODO just for now
+    &execute("rm -fr $g_test_dir_path/*");
+
+    &change_dir("$g_test_dir_path");
+    &make_dir("lost+found");
+    &check_memory_only_incorrect_file_op; # TODO just for now
+    &execute("rm -fr $g_test_dir_path/*");
+
+    &case_passed;
+}
+
+sub file_test {
+    &test_begin("file test");
+    &setup_test_dir;
+
+    &ext2_file_op_case;
+    &memory_only_correct_file_op_case;
+    &memory_and_disk_correct_file_op_case;
+    &memory_only_incorrect_file_op_case;
+    &memory_and_disk_incorrect_file_op_case;
+    
+    &test_passed;
+}
+

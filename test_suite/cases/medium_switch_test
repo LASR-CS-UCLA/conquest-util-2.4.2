@@ -1,0 +1,216 @@
+#!/usr/bin/perl
+require "../lib/test_lib.pl";
+require "../cases/mount_test";
+
+sub get_cfs_inode_info {
+    local($file) = $_[0];
+    local($field) = $_[1];
+    local($retval);
+    local(@lines);
+    local($temp);
+    local($dummy);
+    local($info);
+
+    &change_dir($g_test_dir_path);
+    $retval = `$g_util_bin_path/get_file_attr $_[0]`;
+    @lines = (split('\n', $retval));
+    for ($temp = shift(@lines); $temp; $temp = shift(@lines)) {
+	if ($temp =~ /$field/) {
+	    ($dummy, $info) = (split(':', $temp));
+	    $info = int($info);
+	    print_line("$field:  $info");
+	    return $info;
+	}
+    }
+}
+
+sub get_cfs_inode_on_disk_status {
+    return &get_cfs_inode_info($_[0], "on-disk flag");
+}
+
+sub get_cfs_inode_block_count {
+    return &get_cfs_inode_info($_[0], "blocks");
+}
+
+sub get_cfs_inode_file_size {
+    return &get_cfs_inode_info($_[0], "size");
+}
+
+sub check_no_switch {
+    local($on_disk_flag);
+    local($block_count);
+
+    &change_dir($g_test_dir_path);
+    open(FILE_HANDLE, ">file");
+    print FILE_HANDLE "1\n";
+    close(FILE_HANDLE);
+
+    # read < 1 page
+    open(FILE_HANDLE, "<file");
+    $line = <FILE_HANDLE>;
+    if ($line ne "1\n") {
+	case_failed;
+	die("read write < 1 page failed");
+    }
+    close(FILE_HANDLE);
+
+    $on_disk_flag = &get_cfs_inode_on_disk_status("file");
+    $block_count = &get_cfs_inode_block_count("file");
+    if ($on_disk_flag) {
+	case_failed;
+	die("memory data storage failed");
+    }
+    if ($block_count != 1) {
+	case_failed;
+	die("memory data block count error");
+    }
+
+    # write > 1 page
+    open(FILE_HANDLE, ">file");
+    for ($i = 0; $i < 104857; $i++) {
+	print FILE_HANDLE "123456789\n";
+    }
+    print FILE_HANDLE "123456";
+    close(FILE_HANDLE);
+
+    $on_disk_flag = &get_cfs_inode_on_disk_status("file");
+    $block_count = &get_cfs_inode_block_count("file");
+    if ($on_disk_flag) {
+	case_failed;
+	die("memory data storage failed");
+    }
+    if ($block_count != 256) {
+	case_failed;
+	die("memory data block count error");
+    }
+}
+
+# well, there shouldn't be any switching, period.
+sub check_memory_only_medium_switch {
+    local($on_disk_flag);
+    local($block_count);
+    local($file_size);
+
+    &check_no_switch;
+    
+    open(FILE_HANDLE, ">>file");
+    print FILE_HANDLE "7";
+    close(FILE_HANDLE);
+
+    $on_disk_flag = &get_cfs_inode_on_disk_status("file");
+    if ($on_disk_flag) {
+	case_failed;
+	die("memory data storage failed");
+    }
+    $block_count = &get_cfs_inode_block_count("file");
+    if ($block_count != 512) {
+	case_failed;
+	die("memory data block count error");
+    }
+    $file_size = &get_cfs_inode_file_size("file");
+    if ($file_size != 1048577) {
+	case_failed;
+	die("memory data size error");
+    }
+
+    open(FILE_HANDLE, ">>file");
+    print FILE_HANDLE "\n";
+    close(FILE_HANDLE);
+
+    $file_size = &get_cfs_inode_file_size("file");
+    if ($file_size != 1048578) {
+	case_failed;
+	die("memory data size error");
+    }
+    $block_count = &get_cfs_inode_block_count("file");
+    if ($block_count != 512) {
+	case_failed;
+	die("memory data block count error");
+    }
+}
+
+sub check_memory_and_disk_medium_switch {
+    local($on_disk_flag);
+    local($block_count);
+    local($file_size);
+    
+    &check_no_switch;
+
+    open(FILE_HANDLE, ">>file");
+    print FILE_HANDLE "7";
+    close(FILE_HANDLE);
+
+    $on_disk_flag = &get_cfs_inode_on_disk_status("file");
+    if (!$on_disk_flag) {
+	case_failed;
+	die("memory to disk storage switch failed");
+    }
+    $block_count = &get_cfs_inode_block_count("file");
+    if ($block_count != 257) {
+	case_failed;
+	die("memory to disk storage switch block count error");
+    }
+    $file_size = &get_cfs_inode_file_size("file");
+    if ($file_size != 1048577) {
+	case_failed;
+	die("memory to disk storage switch file size error");
+    }
+
+    open(FILE_HANDLE, ">>file");
+    print FILE_HANDLE "8";
+    close(FILE_HANDLE);
+
+    $block_count = &get_cfs_inode_block_count("file");
+    if ($block_count != 257) {
+	case_failed;
+	die("memory to disk storage switch block count error");
+    }
+    $file_size = &get_cfs_inode_file_size("file");
+    if ($file_size != 1048578) {
+	case_failed;
+	die("memory data size error");
+    }
+}
+
+sub memory_only_medium_switch_case {
+    &case_begin("memory only medium switch case");
+    &create_memory_only_cfs;
+    &insert_cfs_module;
+    &mount_memory_only_cfs;
+    
+    &check_memory_only_medium_switch;
+    
+    # clean up
+    &execute("rm -fr $g_test_dir_path/*");
+    &change_dir("$g_test_dir_path/..");
+    &umount_cfs;
+    &remove_cfs_module;
+    &case_passed;
+}
+
+sub memory_and_disk_medium_switch_case {
+    &case_begin("memory and disk medium switch case");
+    &create_memory_and_disk_cfs;
+    &insert_cfs_module;
+    &mount_memory_and_disk_cfs;
+    
+    &check_memory_and_disk_medium_switch;
+
+    # clean up
+    &execute("rm -fr $g_test_dir_path/*");
+    &change_dir("$g_test_dir_path/..");
+    &umount_cfs;
+    &remove_cfs_module;
+    &case_passed;
+}
+
+
+sub medium_switch_test {
+    &test_begin("medium switch test");
+    &setup_test_dir;
+
+    &memory_only_medium_switch_case;
+    &memory_and_disk_medium_switch_case;
+    
+    &test_passed;
+}

@@ -1,0 +1,129 @@
+#!/usr/bin/perl
+require "../lib/test_lib.pl";
+require "../cases/make_test";
+require "../cases/mount_test";
+
+sub check_memory_only_correct_compilation {
+    # conquest compilation test
+    &setup_temp_dir;
+    &execute("cp -r $g_conquest_path/* $g_temp_dir_path");
+    &execute("cp -r $g_temp_dir_path/* $g_test_dir_path");
+    &make_dir("$g_temp_dir_path/lost+found");
+    &execute("diff -r $g_temp_dir_path $g_test_dir_path");
+    &make("$g_temp_dir_path/cfs/src");
+    &make("$g_test_dir_path/cfs/src");
+    &execute("strip $g_temp_dir_path/cfs/src/*.o");
+    &execute("strip $g_temp_dir_path/cfs/bin/*.o");
+    &execute("strip $g_test_dir_path/cfs/src/*.o");
+    &execute("strip $g_test_dir_path/cfs/bin/*.o");
+    &execute("diff -r $g_temp_dir_path $g_test_dir_path");
+    &execute("rm -fr $g_temp_dir_path/*");
+    &execute("rm -fr $g_test_dir_path/*");
+}
+
+sub check_memory_only_incorrect_compilation {
+}
+
+sub check_memory_and_disk_correct_compilation {
+    local($test_path);
+    local($temp_path);
+
+    &check_memory_only_correct_compilation;
+
+    # linux compilation test
+    &change_dir($g_temp_dir_path);
+    &execute("tar zcf temp.tar.gz $g_linux_path/* $g_linux_path/.config $g_linux_path/.depend");
+    &execute("tar zxf temp.tar.gz");
+
+    &change_dir($g_test_dir_path);
+    &execute("cp $g_temp_dir_path/temp.tar.gz .");
+    &execute("tar zxf temp.tar.gz");
+
+    &execute("sync");
+    &execute("diff -sr $g_temp_dir_path $g_test_dir_path");
+
+    $test_path = $g_test_dir_path . $g_linux_path;
+
+    &make($test_path);
+    &change_dir($test_path);
+    &execute("make bzImage");
+
+    &execute("rm -fr $g_temp_dir_path/*");
+    &execute("rm -fr $g_test_dir_path/*");
+}
+
+sub check_memory_and_disk_incorrect_compilation {
+    &check_memory_only_incorrect_compilation;
+}
+
+sub memory_only_correct_compilation_case {
+    &case_begin("memory only correct compilation case");
+    &create_memory_only_cfs;
+    &insert_cfs_module;
+    &mount_memory_only_cfs;
+    
+    &check_memory_only_correct_compilation;
+    
+    # clean up
+    &change_dir("$g_test_dir_path/..");
+    &umount_cfs;
+    &remove_cfs_module;
+    &case_passed;
+}
+
+sub memory_and_disk_correct_compilation_case {
+    &case_begin("memory and disk correct compilation case");
+    &create_memory_and_disk_cfs;
+    &insert_cfs_module;
+    &mount_memory_and_disk_cfs;
+    
+    &check_memory_and_disk_correct_compilation;
+
+    # clean up
+    &change_dir("$g_test_dir_path/..");
+    &umount_cfs;
+    &remove_cfs_module;
+    &case_passed;
+}
+
+sub memory_only_incorrect_compilation_case {
+    &case_begin("memory only incorrect compilation case");
+    &create_memory_only_cfs;
+    &insert_cfs_module;
+    &mount_memory_only_cfs;
+    
+    &check_memory_only_incorrect_compilation;
+    
+    # clean up
+    &change_dir("$g_test_dir_path/..");
+    &umount_cfs;
+    &remove_cfs_module;
+    &case_passed;
+}
+
+sub memory_and_disk_incorrect_compilation_case {
+    &case_begin("memory and disk incorrect compilation case");
+    &create_memory_and_disk_cfs;
+    &insert_cfs_module;
+    &mount_memory_and_disk_cfs;
+    
+    &check_memory_and_disk_incorrect_compilation;
+    
+    # clean up
+    &change_dir("$g_test_dir_path/..");
+    &umount_cfs;
+    &remove_cfs_module;
+    &case_passed;
+}
+
+sub compilation_test {
+    &test_begin("compilation test");
+    &setup_test_dir;
+    
+    &memory_only_correct_compilation_case;
+    &memory_and_disk_correct_compilation_case;
+    &memory_only_incorrect_compilation_case;
+    &memory_and_disk_incorrect_compilation_case;
+    
+    &test_passed;
+}

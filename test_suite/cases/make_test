@@ -1,0 +1,57 @@
+#!/usr/bin/perl
+require "../lib/config.pl";
+require "../lib/test_lib.pl";
+
+sub make {
+    local($path) = @_[0];
+
+    &func_begin("make");
+    &change_dir($path);
+    &execute("make clean");
+    &execute("make depend");
+    &execute("make");
+    &execute("chown $test_user.$test_user *");
+}
+
+sub make_mkcfs_case {
+    &case_begin("make mkcfs");
+    &make($g_mkcfs_src_path);
+    &case_passed;
+}
+
+sub make_cfs_case {
+    &case_begin("make cfs");
+    &make($g_cfs_src_path);
+    &case_passed;
+}
+
+sub make_cfs_user_case {
+    &case_begin("make cfs user");
+    &make($g_cfs_user_src_path);
+    &case_passed;
+}
+
+sub make_util_case {
+    &case_begin("make util");
+    &make($g_util_src_path);
+    &case_passed;
+}
+
+sub make_test_case {
+    &case_begin("make test");
+    &make($g_test_src_path);
+    &case_passed;
+}
+
+sub make_test {
+    &test_begin("make test");
+
+    &make_mkcfs_case;
+    &make_cfs_case;
+    &make_cfs_user_case;
+    &make_util_case;
+    &make_test_case;
+
+    &test_passed;	
+}
+

@@ -1,0 +1,680 @@
+#!/usr/bin/perl
+require "../lib/test_lib.pl";
+require "../cases/mount_test";
+
+sub check_correct_file_symlink_op {
+    local($file_size);
+    local($line);
+    local($condition);
+	
+    &func_begin("check_correct_file_symlink_op");
+
+    &change_dir($g_test_dir_path);
+
+    #
+    # ls: lost+found/
+    #
+
+    # create a file
+    &execute("touch file");
+    &execute("chown awang.awang file");
+
+    # symlink the file
+    &execute("ln -s file file_symlink");
+    &link_presence_or_error("file_symlink", "can't create file_symlink");
+    $condition = "file_symlink creation";
+    &check_link_count("file", 1, $condition);
+    &check_link_count("file_symlink", 1, $condition);
+    &check_link_count(".", 3, $condition);
+    
+    $file_size = &get_file_size("file_symlink");
+   if ($file_size != 4) {
+       case_failed;
+       die("file_symlink file size error: $file_size as opposed to 4");
+   }
+
+    # modify the file
+    open(FILE_HANDLE, ">file");
+    print FILE_HANDLE "1\n";
+    close(FILE_HANDLE);
+    
+    # check the content of the symlink
+    open(FILE_HANDLE, "<file_symlink");
+    $line = <FILE_HANDLE>;
+    if ($line ne "1\n") {
+	case_failed;
+	die("file_symlink failed");
+    }
+    close(FILE_HANDLE);
+
+    # rm the symlink
+    &execute("rm file_symlink");
+    &link_absence_or_error("file_symlink", "can't rm file_symlink");
+    $condition = "file_symlink removal";
+    &check_link_count("file", 1, $condition);
+    &check_link_count(".", 3, $condition);
+    
+    # recreate the symlink
+    &execute("ln -s file file_symlink");
+    &link_presence_or_error("file_symlink", "can't create file_symlink");
+    $condition = "file_symlink creation";
+    &check_link_count("file", 1, $condition);
+    &check_link_count("file_symlink", 1, $condition);
+    &check_link_count(".", 3, $condition);
+
+    #
+    # symlink to symlink
+    #
+    &execute("ln -s file_symlink symlink_symlink");
+    &link_presence_or_error("symlink_symlink", 
+			    "can't create symlink_symlink");
+    $condition = "symlink_symlink creation";
+    &check_link_count("file", 1, $condition);
+    &check_link_count("file_symlink", 1, $condition); 
+    &check_link_count("symlink_symlink", 1, $condition);
+    &check_link_count(".", 3, $condition);
+    
+    # modify the file
+    open(FILE_HANDLE, ">file");
+    print FILE_HANDLE "2\n";
+    close(FILE_HANDLE);
+
+    # check the content of the doubly symlinked file
+    open(FILE_HANDLE, "<symlink_symlink");
+    $line = <FILE_HANDLE>;
+    if ($line ne "2\n") {
+	case_failed;
+	die("symlink_symlink failed");
+    }
+    close(FILE_HANDLE);
+    
+    # rm the middle file
+    &execute("rm file_symlink");
+    &link_absence_or_error("file_symlink", "can't rm file_symlink");
+    $condition = "file_symlink removal";
+    &check_link_count("file", 1, $condition);
+    &check_link_count(".", 3, $condition);
+    &check_link_count("symlink_symlink", 1, $condition); 
+    
+    # recreate the middle file
+    &execute("ln -s file file_symlink");
+    &link_presence_or_error("file_symlink", 
+			    "can't create file_symlink");
+    $condition = "file_symlink creation";
+    &check_link_count("file", 1, $condition);
+    &check_link_count("file_symlink", 1, $condition);
+    &check_link_count("symlink_symlink", 1, $condition);
+    &check_link_count(".", 3, $condition);
+
+    # check the content of the doubly symlinked file
+    open(FILE_HANDLE, "<symlink_symlink");
+    $line = <FILE_HANDLE>;
+    if ($line ne "2\n") {
+	case_failed;
+	die("symlink_symlink failed");
+    }
+    close(FILE_HANDLE);
+
+    #
+    # ls:  file, lost+found/, file_symlink->file, symlink->symlink
+    #
+}
+
+sub check_correct_file_in_sub_dir_symlink_op {
+    local($file_size);
+    local($line);
+    local($condition);
+
+    &func_begin("check_correct_file_in_sub_dir_symlink_op");
+
+    &change_dir($g_test_dir_path);
+
+    #
+    # ls:  file, lost+found/, file_symlink->file, symlink->symlink
+    #
+
+    &make_dir("dir");
+    &change_dir("dir");
+    
+    # create a file
+    &execute("touch file");
+    &execute("chown awang.awang file");
+
+    # symlink the file
+    &execute("ln -s file file_symlink");
+    &link_presence_or_error("file_symlink", "can't create file_symlink");
+    $condition = "file_symlink creation";
+    &check_link_count("file", 1, $condition);
+    &check_link_count("file_symlink", 1, $condition);
+    &check_link_count(".", 2, $condition);
+    
+    $file_size = &get_file_size("file_symlink");
+    if ($file_size != 4) {
+	case_failed;
+	die("file_symlink file size error");
+    }
+
+    # modify the file
+    open(FILE_HANDLE, ">file");
+    print FILE_HANDLE "1\n";
+    close(FILE_HANDLE);
+
+    # check the content of the symlink
+    open(FILE_HANDLE, "<file_symlink");
+    $line = <FILE_HANDLE>;
+    if ($line ne "1\n") {
+	case_failed;
+	die("file_symlink failed");
+    }
+    close(FILE_HANDLE);
+
+    # rm the symlink
+    &execute("rm file_symlink");
+    &link_absence_or_error("file_symlink", "can't rm file_symlink");
+    $condition = "file_symlink removal";
+    &check_link_count("file", 1, $condition);
+    &check_link_count(".", 2, $condition);
+	
+    # recreate the symlink
+    &execute("ln -s file file_symlink");
+    &link_presence_or_error("file_symlink", "can't create file_symlink");
+    $condition = "file_symlink creation";
+    &check_link_count("file", 1, $condition);
+    &check_link_count("file_symlink", 1, $condition);
+    &check_link_count(".", 2, $condition);
+
+    #
+    # symlink to symlink
+    #
+    &execute("ln -s file_symlink symlink_symlink");
+    &link_presence_or_error("symlink_symlink", 
+			    "can't create symlink_symlink");
+    $condition = "symlink_symlink creation";
+    &check_link_count("file", 1, $condition);
+    &check_link_count("file_symlink", 1, $condition);
+    &check_link_count("symlink_symlink", 1, $condition);
+    &check_link_count(".", 2, $condition);
+    
+    # modify the file
+    open(FILE_HANDLE, ">file");
+    print FILE_HANDLE "2\n";
+    close(FILE_HANDLE);
+
+    # check the content of the doubly symlinked file
+    open(FILE_HANDLE, "<symlink_symlink");
+    $line = <FILE_HANDLE>;
+    if ($line ne "2\n") {
+	case_failed;
+	die("symlink_symlink failed");
+    }
+    close(FILE_HANDLE);
+
+    # rm the middle file
+    &execute("rm file_symlink");
+    &link_absence_or_error("file_symlink", "can't rm file_symlink");
+    $condition = "file_symlink removal";
+    &check_link_count("file", 1, $condition);
+    &check_link_count(".", 2, $condition);
+    &check_link_count("symlink_symlink", 1, $condition);
+
+    # recreate the middle file
+    &execute("ln -s file file_symlink");
+    &link_presence_or_error("file_symlink", 
+			    "can't create file_symlink");
+    $condition = "file_symlink creation";
+    &check_link_count("file", 1, $condition);
+    &check_link_count("file_symlink", 1, $condition);
+    &check_link_count("symlink_symlink", 1, $condition);
+    &check_link_count(".", 2, $condition);
+
+    # check the content of the doubly symlinked file
+    open(FILE_HANDLE, "<symlink_symlink");
+    $line = <FILE_HANDLE>;
+    if ($line ne "2\n") {
+	case_failed;
+	die("symlink_symlink failed");
+    }
+    close(FILE_HANDLE);
+    &change_dir($g_test_dir_path);
+    &execute("rm -fr $g_test_dir_path/*");
+
+    #
+    # ls: .
+    #
+}
+
+sub check_correct_dir_symlink_op {
+    local($condition);
+    &func_begin("check_correct_dir_symlink_op");
+
+    &change_dir($g_test_dir_path);
+
+    #
+    # ls: .
+    #
+
+    &make_dir("dir");
+
+    # symlink to a directory
+    &execute("ln -s dir dir_symlink");
+    &link_presence_or_error("dir_symlink", "can't create dir_symlink");
+    $condition = "dir_symlink creation";
+    &check_link_count("dir", 2, $condition);
+    &check_link_count("dir_symlink", 2, $condition);
+    &check_link_count(".", 4, $condition);
+	
+    # change into the directory
+    &change_dir("dir");
+
+    # repeat the test under the sub diretory
+    &make_dir("sub_dir");
+    &execute("ln -s sub_dir sub_dir_symlink");
+    &link_presence_or_error("sub_dir_symlink", 
+			    "can't create sub_dir_symlink");
+    $condition = "sub_dir_symlink creation";
+    &check_link_count("sub_dir", 2, $condition);
+    &check_link_count("dir_symlink", 2, $condition);
+    &check_link_count(".", 3, $condition);
+
+    # circular symlink	
+    &execute("ln -s . dot_symlink");
+    &link_presence_or_error("dot_symlink", 
+			    "can't create sub_dir_symlink");
+    $condition = "sub_dir_symlink creation";
+    &check_link_count("dot_symlink", 3, $condition);
+    &check_link_count(".", 3, $condition);
+    
+    &change_dir($g_test_dir_path);
+    &execute("rm -fr $g_test_dir_path/*");
+
+    #
+    # ls: .
+    #
+}
+
+sub check_correct_rename_symlink_op {
+    local($condition);
+
+    &func_begin("check_correct_rename_symlink_op");
+    &change_dir($g_test_dir_path);
+
+    #
+    # ls: .
+    #
+
+    #
+    # remove the symlinked file and touch the symlink
+    #
+    # create a file
+    &execute("touch file");
+    &execute("chown awang.awang file");
+    
+    # symlink the file
+    &execute("ln -s file file_symlink");
+    &link_presence_or_error("file_symlink", "can't create file_symlink");
+    $condition = "file_symlink creation";
+    &check_link_count("file", 1, $condition);
+    &check_link_count("file_symlink", 1, $condition);
+    &check_link_count(".", 2, $condition);
+
+    &execute("rm file");	
+    &file_absence_or_error("file", "unable to remove file");
+    &execute("touch file_symlink");
+    &file_presence_or_error("file", "unable to create file");
+    #
+    # ls:  file, file_symlink->file
+    #
+
+
+    #
+    # rename symlink and check the content
+    #
+    # modify the file
+    open(FILE_HANDLE, ">file");
+    print FILE_HANDLE "1\n";
+    close(FILE_HANDLE);
+    
+    &execute("mv file_symlink rename_file_symlink");	
+    &link_presence_or_error("rename_file_symlink", 
+			    "unable to move file_symlink");
+    &link_absence_or_error("file_symlink", "unable to move file_symlink");
+    $condition = "after moving file_symlink to rename_file_symlink";
+    &check_link_count("file", 1, $condition);
+    &check_link_count("rename_file_symlink", 1, $condition);
+    &check_link_count(".", 2, $condition);
+    
+    # check the content of the symlink
+    open(FILE_HANDLE, "<rename_file_symlink");
+    $line = <FILE_HANDLE>;
+    if ($line ne "1\n") {
+	case_failed;
+	die("file_symlink failed");
+    }
+    close(FILE_HANDLE);
+    # rename back
+    &execute("mv rename_file_symlink file_symlink");	
+    #
+    # ls:  file, file_symlink->file
+    #
+
+    #
+    # create file2, move symlink against the file
+    #
+    &execute("touch file2");
+    &execute("chown awang.awang file2");
+    &execute("mv file_symlink file2");
+    &link_presence_or_error("file2", "unable to move file_symlink");
+    &link_absence_or_error("file_symlink", "unable to move file_symlink");
+    $condition = "after moving file_symlink to file2";
+    &check_link_count("file", 1, $condition);
+    &check_link_count("file2", 1, $condition);
+    &check_link_count(".", 2, $condition);
+    
+    # check the content of the symlink
+    open(FILE_HANDLE, "<file2");
+    $line = <FILE_HANDLE>;
+    if ($line ne "1\n") {
+	case_failed;
+	die("mv file_symlink file2 failed");
+    }
+    close(FILE_HANDLE);
+    # rename back
+    &execute("mv file2 file_symlink");	
+    #
+    # ls:  file, file_symlink->file
+    #
+    
+    #
+    # create file2 and move against the symlink
+    #
+    &execute("touch file2");
+    &execute("chown awang.awang file2");
+    &execute("mv -f file2 file_symlink");
+    &file_presence_or_error("file_symlink", "unable to move file2");
+    &file_absence_or_error("file2", "unable to move file2");
+    $condition = "after moving file2 to file_symlink";
+    &check_link_count("file", 1, $condition);
+    &check_link_count("file_symlink", 1, $condition);
+    &check_link_count(".", 2, $condition);
+    
+    # rename back
+    &execute("mv file_symlink file2");	
+    #
+    # ls:  file, file2
+    #
+
+    #	
+    # move symlink against dir
+    #
+    # create a symilnk
+    &execute("ln -s file file_symlink");
+    &make_dir("dir");
+    &execute("mv file_symlink dir");
+    &link_absence_or_error("file_symlink", 
+			   "unable to move file_symlink into dir");
+    &link_presence_or_error("dir/file_symlink",
+			    "unable to move file_symlink into dir");
+    $condition = "after moving file_symlink into dir";
+    &check_link_count("file", 1, $condition);
+    &check_link_count("dir/file_symlink", 1, $condition);
+    &check_link_count(".", 3, $condition);
+    &check_link_count("dir", 2, $condition);
+
+    &execute("mv dir/file_symlink .");
+    #
+    # ls:  file, file2, dir/, file_symlink->file
+    #
+    
+    
+    #
+    # move dir against symlink (dir2)
+    #
+    # create dir2
+    # create symlink to dir2
+    # do the move
+    &make_dir("dir2");
+    &execute("ln -s dir2 dir2_symlink");
+    &link_presence_or_error("dir2_symlink", 
+			    "unable to create dir2_symlink");
+    &execute("mv dir dir2_symlink");
+    &dir_absence_or_error("dir", "unable to move dir to dir2_symlink");
+    &dir_presence_or_error("dir2/dir", "unable to move dir to dir2_symlink");
+    $condition = "after moving dir to dir2_symlink";
+    &check_link_count(".", 3, $condition);
+    &check_link_count("dir2", 3, $condition);
+#   perl lstat problem
+#   &check_link_count("dir2_symlink", 3, $condition);
+    &check_link_count("dir2/dir", 2, $condition);
+    
+    &execute("mv dir2/dir .");
+    #
+    # ls:  file, file2, dir/ dir2/ file_symlink->file, dir2_symlink->dir2, 
+    #
+	
+    #
+    # move symlink (file) against symlink (file2)
+    #
+    &execute("ln -s file2 file2_symlink");
+
+    open(FILE_HANDLE, ">file");
+    print FILE_HANDLE "1\n";
+    close(FILE_HANDLE);
+
+    open(FILE_HANDLE, ">file2");
+    print FILE_HANDLE "2\n";
+    close(FILE_HANDLE);
+
+    &execute("mv file_symlink file2_symlink");
+    &link_presence_or_error("file2_symlink", 
+			    "unable to move file_symlink to file2_symlink");
+    $condition = "after moving file_symlink to file2_symlink";
+    &check_link_count(".", 4, $condition);
+    &check_link_count("file", 1, $condition);
+    &check_link_count("file2", 1, $condition);
+    &check_link_count("file2_symlink", 1, $condition);
+    open(FILE_HANDLE, "<file2_symlink");
+    $line = <FILE_HANDLE>;
+    if ($line ne "1\n") {
+	case_failed;
+	die("mv file_symlink file2_symlink failed");
+    }
+    close(FILE_HANDLE);
+
+    &execute("mv file2_symlink file_symlink");
+    #
+    # ls: file, file2, dir/ dir2/ file_symlink->file, dir2_symlink->dir2
+    #
+
+    #
+    # move symlink (file) against symlink (dir2)
+    #
+    &execute("mv file_symlink dir2_symlink");
+    &link_absence_or_error("file_symlink", 
+			   "unable to move file_symlink to dir2_symlink");
+    &link_presence_or_error("dir2/file_symlink", 
+			    "unable to move file_symlink to dir2_symlink");
+    $condition = "after moving file_symlink to dir2_symlink";
+    &check_link_count(".", 4, $condition);
+    &check_link_count("dir2", 2, $condition);
+    &check_link_count("dir2_symlink", 1, $condition);
+    &check_link_count("dir2_symlink/file_symlink", 1, $condition);
+    
+    &execute("mv dir2_symlink/file_symlink .");
+    #
+    # ls: file, file2, dir/ dir2/ file_symlink->file, dir2_symlink->dir2
+    #
+
+    #
+    # move symlink (dir) against symlink (dir)
+    #
+    &execute("ln -s dir dir_symlink");
+    &execute("mv dir_symlink dir2_symlink");
+    &link_presence_or_error("dir2_symlink/dir_symlink", 
+			    "unable to move dir_symlink to dir2_symlinik");
+    &link_absence_or_error("dir_symlink",
+			    "unable to move dir_symlink to dir2_symlinik");
+    $condition = "after moving dir_symlink to dir2_symlink";
+    &check_link_count(".", 4, $condition);
+    &check_link_count("dir", 2, $condition);
+    &check_link_count("dir2", 2, $condition);
+    &check_link_count("dir2/dir_symlink", 1, $condition);
+
+    &change_dir($g_test_dir_path);
+    &execute("rm -fr $g_test_dir_path/*");
+
+    #
+    # ls: .
+    #
+}
+
+sub check_correct_symlink_op {
+    &check_correct_file_symlink_op;
+    # repeat with the symlink at a subdirectory
+    &check_correct_file_in_sub_dir_symlink_op;
+    &check_correct_rename_symlink_op;
+}
+
+sub check_incorrect_symlink_op {
+    &change_dir($g_test_dir_path);
+
+    #
+    # ls: .
+    #
+    
+    # symlink to non existing file
+    &execute("ln -s bogus bogus_symlink");
+    
+    # move the file against the its own symlink
+    &execute("touch file");
+    &execute("ln -s file file_symlink");
+# for some reasons, linux 2.4.2 now permits moving a file against itself
+#    &execute_should_fail("mv file file_symlink");
+#    &execute_should_fail("mv file_symlink file");
+    
+    # remove the file being symlinked to, and access the symlink
+    &execute("rm file");
+    &execute_should_fail("cat file_symlink");
+    
+    # symlink to symlink, remove middle symlink, and access the end symlink
+    &execute("touch file");
+    &execute("ln -s file_symlink file_symlink_symlink");
+    &execute("rm file_symlink");
+    &execute_should_fail("cat file_symlink_symlink");
+
+    # move dir against symlink (file)
+    &execute("ln -s file file_symlink");
+    &make_dir("dir");
+    &execute_should_fail("mv dir file_symlink");
+    
+    # move a symlink to a subdirectory, and access the symlink
+    &execute("mv file_symlink dir");
+    &execute_should_fail("cat dir/file_symlink");
+    
+    # create file->file2, file2->file, more file
+    &execute("mv dir/file_symlink .");
+    &execute("rm file");
+    &execute("ln -s file_symlink file");
+    &execute_should_fail("cat file_symlink");
+    
+    &change_dir($g_test_dir_path);
+    &execute("rm -fr $g_test_dir_path/*");
+
+    #
+    # ls: .
+    #
+}
+
+sub memory_only_correct_symlink_op_case {
+    &case_begin("memory only correct symlink operation case");
+    &create_memory_only_cfs;
+    &insert_cfs_module;
+    &mount_memory_only_cfs;
+    
+    &check_correct_symlink_op;
+    
+    # clean up
+    &execute("rm -fr $g_test_dir_path/*");
+    &change_dir("$g_test_dir_path/..");
+    &umount_cfs;
+    &remove_cfs_module;
+    &case_passed;
+}
+
+# this test case should not matter, since all metadata are stored in core
+sub memory_and_disk_correct_symlink_op_case {
+    &case_begin("memory and disk correct symlink operation case");
+    &create_memory_and_disk_cfs;
+    &insert_cfs_module;
+    &mount_memory_and_disk_cfs;
+    
+    &check_correct_symlink_op;
+    
+    # clean up
+    &execute("rm -fr $g_test_dir_path/*");
+    &change_dir("$g_test_dir_path/..");
+    &umount_cfs;
+    &remove_cfs_module;
+    &case_passed;
+}
+
+sub memory_only_incorrect_symlink_op_case {
+    &case_begin("memory only incorrect symlink operation case");
+    &create_memory_only_cfs;
+    &insert_cfs_module;
+    &mount_memory_only_cfs;
+    
+    &check_incorrect_symlink_op;
+
+    # clean up
+    &execute("rm -fr $g_test_dir_path/*");
+    &change_dir("$g_test_dir_path/..");
+    &umount_cfs;
+    &remove_cfs_module;
+    &case_passed;
+}
+
+# this test case should not matter, since all metadata are stored in core
+sub memory_and_disk_incorrect_symlink_op_case {
+    &case_begin("memory and disk incorrect symlink operation case");
+    &create_memory_and_disk_cfs;
+    &insert_cfs_module;
+    &mount_memory_and_disk_cfs;
+
+    &check_incorrect_symlink_op;
+
+    # clean up
+    &execute("rm -fr $g_test_dir_path/*");
+    &change_dir("$g_test_dir_path/..");
+    &umount_cfs;
+    &remove_cfs_module;
+    &case_passed;
+}
+
+sub ext2_file_symlink_case {
+    &case_begin("ext2 symlink operation case");
+
+    &change_dir("$g_test_dir_path");
+    &make_dir("lost+found");
+    &check_correct_symlink_op; 
+    &execute("rm -fr $g_test_dir_path/*");
+
+    &change_dir("$g_test_dir_path");
+    &make_dir("lost+found");
+    &check_incorrect_symlink_op;
+    &execute("rm -fr $g_test_dir_path/*");
+
+    &case_passed;
+}
+
+sub symlink_test {
+    &test_begin("symlink test");
+    &setup_test_dir;
+
+    &ext2_file_symlink_case;
+    &memory_only_correct_symlink_op_case;
+    &memory_and_disk_correct_symlink_op_case;
+    &memory_only_incorrect_symlink_op_case;
+    &memory_and_disk_incorrect_symlink_op_case;
+    
+    &test_passed;
+}

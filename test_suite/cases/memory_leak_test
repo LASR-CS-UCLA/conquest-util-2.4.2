@@ -1,0 +1,103 @@
+#!/usr/bin/perl
+require "../lib/test_lib.pl";
+require "../cases/make_test";
+require "../cases/mount_test";
+
+sub get_total_memory_usage {
+    local($retval);
+    local(@lines);
+    local($temp);
+    local($dummy);
+    local($total);
+
+    &change_dir($g_test_dir_path);
+    $retval = `$g_util_bin_path/get_super_attr .`;
+    @lines = (split('\n', $retval));
+    for ($temp = shift(@lines); $temp; $temp = shift(@lines)) {
+	if ($temp =~ /total memory usage/) {
+	    ($dummy, $total) = (split(':', $temp));
+	    print "total memory usage $total\n";
+	    return $total;
+	}
+    }
+}
+
+sub check_memory_leak {
+    local($total_memory_usage_before);
+    local($total_memory_usage_after);
+
+    &change_dir($g_test_dir_path);
+    # clean up 
+    &execute("rm -fr $g_test_dir_path/*");
+    # cp conquest source to test
+    &setup_temp_dir;
+    &execute("cp -r $g_conquest_path/* $g_temp_dir_path");
+    &execute("cp -r $g_temp_dir_path/* $g_test_dir_path");
+    &execute("rm -fr $g_test_dir_path/*");
+    # check memory usage
+    $total_memory_usage_before = &get_total_memory_usage;
+    &execute("cp -r $g_temp_dir_path/* $g_test_dir_path");
+    &execute("rm -fr $g_test_dir_path/*");
+    # check memory usage
+    $total_memory_usage_after = &get_total_memory_usage;
+    if ($total_memory_usage_before != $total_memory_usage_after) {
+	case_failed;
+	die("recursive copy case failed");
+    }
+
+    # cp conquest source to test
+    &execute("cp -r $g_temp_dir_path/* $g_test_dir_path");
+    # compile
+    &make("$g_test_dir_path/cfs/src");
+    # clean up 
+    &execute("rm -fr $g_test_dir_path/*");
+    # check memory usage
+    $total_memory_usage_after = &get_total_memory_usage;
+    if ($total_memory_usage_before != $total_memory_usage_after) {
+	case_failed;
+	die("recursive copy with compilation case failed");
+    }
+
+    &execute("rm -fr $g_temp_dir_path/*");
+    &execute("rm -fr $g_test_dir_path/*");
+}
+
+sub memory_only_memory_leak_case {
+    &case_begin("memory only memory leak case");
+    &create_memory_only_cfs;
+    &insert_cfs_module;
+    &mount_memory_only_cfs;
+    
+    &check_memory_leak;
+    
+    # clean up
+    &change_dir("$g_test_dir_path/..");
+    &umount_cfs;
+    &remove_cfs_module;
+    &case_passed;
+}
+
+sub memory_and_disk_memory_leak_case {
+    &case_begin("memory and disk memory leak case");
+    &create_memory_and_disk_cfs;
+    &insert_cfs_module;
+    &mount_memory_and_disk_cfs;
+    
+    &check_memory_leak;
+
+    # clean up
+    &change_dir("$g_test_dir_path/..");
+    &umount_cfs;
+    &remove_cfs_module;
+    &case_passed;
+}
+
+sub memory_leak_test {
+    &test_begin("memory leak test");
+    &setup_test_dir;
+
+    &memory_only_memory_leak_case;
+    &memory_and_disk_memory_leak_case;
+    
+    &test_passed;
+}
