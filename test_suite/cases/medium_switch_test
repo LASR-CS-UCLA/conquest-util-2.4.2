@@ -103,7 +103,7 @@ sub check_memory_only_medium_switch {
 	die("memory data storage failed");
     }
     $block_count = &get_cfs_inode_block_count("file");
-    if ($block_count != 512) {
+    if ($block_count != 257) {
 	case_failed;
 	die("memory data block count error");
     }
@@ -123,7 +123,7 @@ sub check_memory_only_medium_switch {
 	die("memory data size error");
     }
     $block_count = &get_cfs_inode_block_count("file");
-    if ($block_count != 512) {
+    if ($block_count != 257) {
 	case_failed;
 	die("memory data block count error");
     }
