@@ -10,7 +10,7 @@ sub make {
     &execute("make clean");
     &execute("make depend");
     &execute("make");
-    &execute("chown $test_user.$test_user *");
+    &execute("chown $test_user.$test_group *");
 }
 
 sub make_mkcfs_case {

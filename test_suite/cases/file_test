@@ -11,7 +11,7 @@ sub check_memory_only_correct_file_op {
 
     # file creation
     &execute("touch file");
-    &execute("chown awang.awang file");
+    &execute("chown awang.ficus file");
     &file_presence_or_error("file", "can't create file");
     $condition = "file creation";
     &check_link_count("file", 1, $condition);
@@ -24,7 +24,7 @@ sub check_memory_only_correct_file_op {
 
     # file creation
     &execute("touch file");
-    &execute("chown awang.awang file");
+    &execute("chown awang.ficus file");
     &file_presence_or_error("file", "can't create file");
     $condition = "file creation"
     &check_link_count("file", 1, $condition);
@@ -50,7 +50,7 @@ sub check_memory_only_correct_file_op {
     &make_dir("dir");
     &change_dir("dir");
     &execute("touch sub_dir_file");
-    &execute("chown awang.awang sub_dir_file");
+    &execute("chown awang.ficus sub_dir_file");
     &file_presence_or_error("sub_dir_file", "can't create file");
     $condition = "sub_dir_file creation";
     &check_link_count("sub_dir_file", 1, $condition);
@@ -63,7 +63,7 @@ sub check_memory_only_correct_file_op {
     
     # create again
     &execute("touch sub_dir_file");
-    &execute("chown awang.awang sub_dir_file");
+    &execute("chown awang.ficus sub_dir_file");
     &file_presence_or_error("sub_dir_file", "can't create file");
     $condition = "sub_dir_file creation";
     &check_link_count("sub_dir_file", 1, $condition);

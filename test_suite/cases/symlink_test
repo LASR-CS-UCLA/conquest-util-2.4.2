@@ -17,7 +17,7 @@ sub check_correct_file_symlink_op {
 
     # create a file
     &execute("touch file");
-    &execute("chown awang.awang file");
+    &execute("chown awang.ficus file");
 
     # symlink the file
     &execute("ln -s file file_symlink");
@@ -138,7 +138,7 @@ sub check_correct_file_in_sub_dir_symlink_op {
     
     # create a file
     &execute("touch file");
-    &execute("chown awang.awang file");
+    &execute("chown awang.ficus file");
 
     # symlink the file
     &execute("ln -s file file_symlink");
@@ -307,7 +307,7 @@ sub check_correct_rename_symlink_op {
     #
     # create a file
     &execute("touch file");
-    &execute("chown awang.awang file");
+    &execute("chown awang.ficus file");
     
     # symlink the file
     &execute("ln -s file file_symlink");
@@ -361,7 +361,7 @@ sub check_correct_rename_symlink_op {
     # create file2, move symlink against the file
     #
     &execute("touch file2");
-    &execute("chown awang.awang file2");
+    &execute("chown awang.ficus file2");
     &execute("mv file_symlink file2");
     &link_presence_or_error("file2", "unable to move file_symlink");
     &link_absence_or_error("file_symlink", "unable to move file_symlink");
@@ -388,7 +388,7 @@ sub check_correct_rename_symlink_op {
     # create file2 and move against the symlink
     #
     &execute("touch file2");
-    &execute("chown awang.awang file2");
+    &execute("chown awang.ficus file2");
     &execute("mv -f file2 file_symlink");
     &file_presence_or_error("file_symlink", "unable to move file2");
     &file_absence_or_error("file2", "unable to move file2");

@@ -218,7 +218,7 @@ sub make_dir {
 	warn("$g_current_test : $g_current_case : FAILED");
 	die "make directory failed:  $_[0]\n";
     }
-    &execute("chown $test_user.$test_user $_[0]");
+    &execute("chown $test_user.$test_group $_[0]");
 }
 
 sub move_file {
