@@ -198,6 +198,9 @@ sub check_memory_only_correct_file_op {
 	die("move replacement across directory failed");
     }
     close(FILE_HANDLE);
+    &execute("rm -fr $g_test_dir_path/*");
+    &execute("cp $g_util_bin_path/tmp .");
+    &execute("./tmp");
 }
 
 sub check_memory_only_incorrect_file_op {	
