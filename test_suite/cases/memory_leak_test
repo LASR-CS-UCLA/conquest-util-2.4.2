@@ -48,7 +48,7 @@ sub check_memory_leak {
     # cp conquest source to test
     &execute("cp -r $g_temp_dir_path/* $g_test_dir_path");
     # compile
-    &make("$g_test_dir_path/cfs/src");
+    &make("$g_test_dir_path/src");
     # clean up 
     &execute("rm -fr $g_test_dir_path/*");
     # check memory usage

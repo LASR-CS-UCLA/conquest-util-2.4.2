@@ -10,12 +10,12 @@ sub check_memory_only_correct_compilation {
     &execute("cp -r $g_temp_dir_path/* $g_test_dir_path");
     &make_dir("$g_temp_dir_path/lost+found");
     &execute("diff -r $g_temp_dir_path $g_test_dir_path");
-    &make("$g_temp_dir_path/cfs/src");
-    &make("$g_test_dir_path/cfs/src");
-    &execute("strip $g_temp_dir_path/cfs/src/*.o");
-    &execute("strip $g_temp_dir_path/cfs/bin/*.o");
-    &execute("strip $g_test_dir_path/cfs/src/*.o");
-    &execute("strip $g_test_dir_path/cfs/bin/*.o");
+    &make("$g_temp_dir_path/src");
+    &make("$g_test_dir_path/src");
+    &execute("strip $g_temp_dir_path/src/*.o");
+    &execute("strip $g_temp_dir_path/bin/*.o");
+    &execute("strip $g_test_dir_path/src/*.o");
+    &execute("strip $g_test_dir_path/bin/*.o");
     &execute("diff -r $g_temp_dir_path $g_test_dir_path");
     &execute("rm -fr $g_temp_dir_path/*");
     &execute("rm -fr $g_test_dir_path/*");
