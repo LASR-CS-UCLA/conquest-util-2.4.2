@@ -59,8 +59,6 @@ $(WB_EXEC):  $(WB_OBJECTS)
 
 make:
 	make clean
-	mformat a:
-	mcopy * a:
 	make
 
 clean:
