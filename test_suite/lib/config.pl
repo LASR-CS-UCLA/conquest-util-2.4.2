@@ -39,7 +39,7 @@ $g_test_dir_path = "/home/awang/test";
 $g_temp_dir_path = "/home/awang/test2";
 
 $g_ssd_device = "/dev/ssd1";
-$g_disk_device = "/dev/hdb2";
+$g_disk_device = "/dev/sda14";
 $g_disk_block_bytes = 4096;
 $g_switch_to_disk_threshold = 2 << 20;
 $g_super_block_block = 0;

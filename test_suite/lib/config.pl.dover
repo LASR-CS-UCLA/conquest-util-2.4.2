@@ -9,6 +9,7 @@ EOL
 $g_verbose = $LINE;
 
 $test_user = "awang";
+$test_group = "ficus";
 
 $g_conquest_path = "/home/awang/conquest-2.4.2";
 $g_conquest_util_path = "/home/awang/conquest-util-2.4.2";
