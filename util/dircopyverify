@@ -1,0 +1,32 @@
+#!/usr/bin/perl
+
+$inputFile = $ARGV[0];
+open(INPUT, $inputFile);
+$i = 0;
+
+while ($path = <INPUT>) {
+    $eol = chop $path;
+    $eol = chop $path;
+
+    $path .= $eol;
+    @pathElements = (split('/', $path));
+    $firstPath = shift(@pathElements);
+    $path = join('/', @pathElements);
+
+    if ($eol eq "/") {	
+	$dir2 = "/home/awang/test/linux/" . $path;
+	if (!(-d $dir2)) {
+	    system("mkdir $dir2");
+	}
+	next;
+    }
+
+    $file1 = "/home/awang/linux-test10/" . $path;
+    $file2 = "/home/awang/test/linux/" . $path;
+
+    print "file $i $path\n";
+    system("cp $file1 $file2");
+    system("diff $file1 $file2");
+    $i++;
+}
+

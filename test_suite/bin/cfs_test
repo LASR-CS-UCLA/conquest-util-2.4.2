@@ -1,0 +1,51 @@
+#!/usr/bin/perl
+require "../lib/config.pl";
+require "../cases/dir_test";
+require "../cases/compilation_test";
+require "../cases/file_test";
+require "../cases/link_test";
+require "../cases/make_test";
+require "../cases/medium_switch_test";
+require "../cases/memory_leak_test";
+require "../cases/mkcfs_test";
+require "../cases/mmap_test";
+require "../cases/module_test";
+require "../cases/mount_test";
+require "../cases/symlink_test";
+
+print "\n\nConquest regression test suite\n\n";
+print "verbose level:  $g_verbose\n";
+print "ssd device:     $g_ssd_device\n";
+print "disk device:    $g_disk_device\n";
+print "tty output:     $g_tty\n";
+
+print "\n";
+
+# Note:  Each test assumes the previous test is working; otherwise, 
+# each test has to check all the possible errors caused by a case in
+# the previous test.
+
+#
+# conquest compilation test
+#
+&make_test;
+
+#
+# conquest creation tests
+#
+&mkcfs_isolated_test;
+&module_test;
+&mount_test;
+&mkcfs_on_mounted_volume_test;
+
+#
+# conquest inode opeation tests
+#
+&dir_test;
+&file_test;
+&symlink_test;
+&link_test;
+&mmap_test;
+&medium_switch_test;
+&memory_leak_test;
+&compilation_test;

@@ -1,0 +1,50 @@
+#!/usr/bin/perl
+
+$inputFile = $ARGV[0];
+open(INPUT, $inputFile);
+@fromFileList;
+@toFileList;
+@pathList;
+$i = 0;
+
+sub verifyAll() {
+    @tempFrom = @fromFileList;
+    @tempTo = @toFileList;
+    @tempPath = @pathList;
+
+    while ($from = shift(@tempFrom)) {
+	$to = shift(@tempTo);
+	$p = shift(@tempPath);
+	system("diff $from $to");
+    }
+}
+
+while ($path = <INPUT>) {
+    $eol = chop $path;
+    $eol = chop $path;
+
+    $path .= $eol;
+    @pathElements = (split('/', $path));
+    $firstPath = shift(@pathElements);
+    $path = join('/', @pathElements);
+
+    if ($eol eq "/") {	
+	$dir2 = "/home/awang/test/linux/" . $path;
+	if (!(-d $dir2)) {
+	    system("mkdir $dir2");
+	}
+	next;
+    }
+
+    $fromFile = "/home/awang/linux-test10/" . $path;
+    $toFile = "/home/awang/test/linux/" . $path;
+    push(@fromFileList, $fromFile);
+    push(@toFileList, $toFile);
+    push(@pathList, $path);
+
+    print "file $i $path\n";
+    system("cp $fromFile $toFile");
+    &verifyAll();
+    $i++;
+}
+

@@ -1,0 +1,165 @@
+#!/usr/bin/perl
+require "../lib/test_lib.pl";
+require "../cases/mount_test";
+
+sub check_mmap_op {
+    local($executable) = $_[0];
+    local($err_message) = $_[1];
+    local($retval);
+    local(@lines);
+    local($i);
+
+    $retval = `$executable`;
+    @lines = (split('\n',  $retval));
+    for ($i = 0; $i < 10; $i++) {
+	if ($lines[$i] != $i) {
+	    case_failed;
+	    die($err_message);
+	}
+    }
+}
+
+sub check_correct_mmap_op {
+    &change_dir($g_test_dir_path);
+    &execute("cp $g_test_bin_path/count* .");
+    &execute("diff count $g_test_bin_path/count");
+    &execute("diff count.strip $g_test_bin_path/count.strip");
+    
+    #
+    # mmap < 1 page case
+    #
+    &check_mmap_op("./count.strip", "memory mamp < 1 page");
+    # run again to make sure the the previous process does not trash
+    # the memory mapped page after execution
+    &check_mmap_op("./count.strip", "memory mamp < 1 page");
+
+    &execute("ln -s count.strip count.strip_symlink");
+    &execute("ln count.strip count.strip_link");
+
+    &check_mmap_op("./count.strip_symlink", 
+		   "memory mmap via symlink < 1 page");
+    &check_mmap_op("./count.strip_link",
+		   "memory mmap via link < 1 page");
+
+    #
+    # mmap > 1 page case
+    #
+    &check_mmap_op("./count", "memory mamp > 1 page");
+    # run again to make sure the the previous process does not trash
+    # the memory mapped page after execution
+    &check_mmap_op("./count", "memory mamp > 1 page");
+
+    &execute("ln -s count count_symlink");
+    &execute("ln count count_link");
+
+    &check_mmap_op("./count_symlink", 
+		   "memory mmap via symlink > 1 page");
+    &check_mmap_op("./count_link",
+		   "memory mmap via link > 1 page");
+}
+
+# TODO need to think of something else
+sub check_incorrect_mmap_op {
+    &change_dir($g_test_dir_path);
+    &execute("cp $g_test_bin_path/segfault* .");
+    &execute("diff segfault $g_test_bin_path/segfault");
+    &execute("diff segfault.strip $g_test_bin_path/segfault.strip");
+
+    &execute_should_fail("./segfault.strip");
+    &execute_should_fail("./segfault.strip");
+
+    &execute_should_fail("./segfault");
+    &execute_should_fail("./segfault");
+}
+
+sub memory_only_correct_mmap_op_case {
+    &case_begin("memory only correct mmap operation case");
+    &create_memory_only_cfs;
+    &insert_cfs_module;
+    &mount_memory_only_cfs;
+    
+    &check_correct_mmap_op;
+    
+    # clean up
+    &execute("rm -fr $g_test_dir_path/*");
+    &change_dir("$g_test_dir_path/..");
+    &umount_cfs;
+    &remove_cfs_module;
+    &case_passed;
+}
+
+sub memory_and_disk_correct_mmap_op_case {
+    &case_begin("memory and disk correct mmap operation case");
+    &create_memory_and_disk_cfs;
+    &insert_cfs_module;
+    &mount_memory_and_disk_cfs;
+    
+    &check_correct_mmap_op;
+
+    # clean up
+    &execute("rm -fr $g_test_dir_path/*");
+    &change_dir("$g_test_dir_path/..");
+    &umount_cfs;
+    &remove_cfs_module;
+    &case_passed;
+}
+
+sub memory_only_incorrect_mmap_op_case {
+    &case_begin("memory only incorrect mmap operation case");
+    &create_memory_only_cfs;
+    &insert_cfs_module;
+    &mount_memory_only_cfs;
+    
+    &check_incorrect_mmap_op;
+    
+    # clean up
+    &execute("rm -fr $g_test_dir_path/*");
+    &change_dir("$g_test_dir_path/..");
+    &umount_cfs;
+    &remove_cfs_module;
+    &case_passed;
+}
+
+sub memory_and_disk_incorrect_mmap_op_case {
+    &case_begin("memory and disk incorrect mmap operation case");
+    &create_memory_and_disk_cfs;
+    &insert_cfs_module;
+    &mount_memory_and_disk_cfs;
+    
+    &check_incorrect_mmap_op;
+    
+    # clean up
+    &execute("rm -fr $g_test_dir_path/*");
+    &change_dir("$g_test_dir_path/..");
+    &umount_cfs;
+    &remove_cfs_module;
+    &case_passed;
+}
+sub ext2_file_mmap_case {
+    &case_begin("ext2 link operation case");
+
+    &change_dir("$g_test_dir_path");
+    &make_dir("lost+found");
+    &check_correct_mmap_op; 
+    &execute("rm -fr $g_test_dir_path/*");
+
+    &change_dir("$g_test_dir_path");
+    &make_dir("lost+found");
+    &check_incorrect_mmap_op;
+    &execute("rm -fr $g_test_dir_path/*");
+
+    &case_passed;
+}
+
+sub mmap_test {
+    &test_begin("directory test");
+    &setup_test_dir;
+    
+    &ext2_file_mmap_case;
+    &memory_only_correct_mmap_op_case;
+    &memory_and_disk_correct_mmap_op_case;
+    &memory_only_incorrect_mmap_op_case;
+    &memory_and_disk_incorrect_mmap_op_case;
+    
+    &test_passed;
+}

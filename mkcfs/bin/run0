@@ -1,0 +1,3 @@
+#!/bin/tcsh
+
+./mkcfs -d /dev/hdb2 /dev/ssd1

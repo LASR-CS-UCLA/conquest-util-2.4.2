@@ -1,0 +1,3 @@
+#!/bin/tcsh
+
+./mkcfs -d /dev/sda14 /dev/ssd1

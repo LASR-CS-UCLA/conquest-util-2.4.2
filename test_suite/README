@@ -1,0 +1,44 @@
+
+====================================
+How to run the regression test suite
+====================================
+
+modify lib/config.pl, and make sure that the test directory points to
+	somewhere you can trash you stuffs
+
+modify bin/cfs_test if necessary
+
+	make clean
+	make 
+	cd bin
+	/* as root */
+	./cfs_test > test.log
+
+The test will stop as soon as it finds a mistake, and the test directory
+will preserve the final file system states (if possible) for examination.
+
+To re-run the ./cfs_test, you need to clean up certain things:
+
+	/* as root */
+	rm -fr <test directory>
+	umount <test directory>
+	/sbin/rmmod conquest
+	./cfs_test
+
+====================
+file dependency tree
+====================
+
+config.pl:  configuration file for the Conquest regression suite
+test_lib.pl:  shared routines for various tests
+	mkcfs_test:  
+	mount_test:
+	...test:
+		cfs_test*:  executable for the regression test
+
+
+
+
+
+
+

@@ -1,0 +1,143 @@
+#!/usr/bin/perl
+require "../lib/test_lib.pl";
+require "../cases/mkcfs_test";
+
+sub setup_test_dir {
+    if (!-d $g_test_dir_path) {
+	&make_dir($g_test_dir_path);
+    }
+
+    &execute("rm -fr $g_test_dir_path/*");
+}
+
+sub mount_memory_only_cfs {
+    &func_begin("mount_memory_only_cfs");
+    &change_dir($g_cfs_bin_path);
+    &execute("mount -t conquest $g_ssd_device $g_test_dir_path");
+}
+
+sub mount_memory_and_disk_cfs {
+    local($cmd);
+
+    &func_begin("mount memory and disk cfs");
+
+    &change_dir($g_cfs_bin_path);
+    $cmd = "mount -t conquest $g_ssd_device $g_test_dir_path" .
+	" -o disk_dev=$g_disk_device";
+    &execute($cmd);
+}
+
+sub umount_cfs {
+    &func_begin("umount_cfs");
+    &execute("rm -fr $g_test_dir_path/*");
+    &execute("umount $g_test_dir_path");
+}
+
+sub memory_only_correct_mount_umount_case {
+    &case_begin("memory-only correct mount umount case");
+    &create_memory_only_cfs;
+    &insert_cfs_module;
+    &mount_memory_only_cfs;
+
+    # TODO stat the mount point (currently the size of the entry is 0)
+    # TODO and the link count is 3 because of the lost+found directory
+
+    # cd in and out of the mount directory
+    &change_dir($g_test_dir_path);
+    &change_dir("$g_test_dir_path/..");
+
+    # TODO change mode for the mount point, and current Conquest will
+    # TODO have troulbe to umount
+
+    &umount_cfs;
+    &remove_cfs_module;
+    &case_passed;
+}
+
+sub memory_and_disk_correct_mount_umount_case {
+    local($cmd);
+
+    &case_begin("memory-and-disk correct mount umount case"); 
+    &create_memory_and_disk_cfs;
+    &insert_cfs_module;
+    &mount_memory_and_disk_cfs;
+
+    # TODO stat the mount point (currently the size of the entry is 0)
+    # TODO and the link count is 3 because of the lost+found directory
+
+    # cd in and out of the mount directory
+    &change_dir($g_test_dir_path);
+    &change_dir("$g_test_dir_path/..");
+
+    # TODO change mode for the mount point, and current Conquest will
+    # TODO have trouble to umount
+
+    &umount_cfs;
+    &remove_cfs_module;
+    &case_passed;
+}
+
+sub memory_only_incorrect_mount_umount_case {
+    &case_begin("memory-only incorrect mount umount case"); 
+    &create_memory_only_cfs;
+    &insert_cfs_module;
+
+    # mount a non-conquest device
+    &execute_should_fail("mount -t conquest /dev/null $g_test_dir_path");
+    &execute_should_fail("mount -t conquest bogus $g_test_dir_path");
+    &execute_should_fail("mount -t conquest $g_ssd_device bogus");
+    &execute_should_fail("mount -t conquest bogus bogus");
+
+    # busy umount
+    &mount_memory_only_cfs;
+    &change_dir($g_test_dir_path);
+    &execute_should_fail("umount $g_test_dir_path");
+
+    # leave the conquest directory and clean up
+    &change_dir("$g_test_dir_path/..");
+    &umount_cfs;
+    &remove_cfs_module;
+    &case_passed;
+}
+
+sub memory_and_disk_incorrect_mount_umount_case {
+    &case_begin("memory-and-disk incorrect mount unmount case");
+    &create_memory_and_disk_cfs;
+    &insert_cfs_module;
+
+    #mount a non-conquest device (/dev/null)
+    # mount a non-conquest device
+    &execute_should_fail("mount -t conquest /dev/null $g_test_dir_path");
+    &execute_should_fail("mount -t conquest bogus $g_test_dir_path");
+    &execute_should_fail("mount -t conquest $g_ssd_device bogus");
+    &execute_should_fail("mount -t conquest bogus bogus");
+
+    #mount the same conquest device
+    &execute_should_fail("mount -t conquest $g_ssd_device $g_ssd_device");
+    &execute_should_fail("mount -t conquest $g_disk_device $g_disk_device");
+
+    #busy umount
+    &mount_memory_only_cfs;
+    &change_dir($g_test_dir_path);
+    &execute_should_fail("umount $g_test_dir_path");
+
+    # leave the conquest directory and clean up
+    &change_dir("$g_test_dir_path/..");
+    &umount_cfs;
+    &remove_cfs_module;
+    &case_passed;
+}
+
+sub mount_test {
+    &test_begin("mount test");
+    &setup_test_dir;
+
+    &memory_only_correct_mount_umount_case;
+    &memory_and_disk_correct_mount_umount_case;
+    &memory_only_incorrect_mount_umount_case;
+    &memory_and_disk_incorrect_mount_umount_case;
+    
+    &test_passed;
+}
+
+1

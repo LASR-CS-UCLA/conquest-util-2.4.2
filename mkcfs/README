@@ -1,0 +1,3 @@
+
+Change the Makefile to search for the conquest/include directory for 
+header files.

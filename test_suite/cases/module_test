@@ -1,0 +1,55 @@
+#!/usr/bin/perl
+require "../lib/test_lib.pl";
+
+sub insert_cfs_module {
+    &func_begin("insert_cfs_module");
+    &change_dir($g_cfs_bin_path);
+    &execute("/sbin/insmod conquest.o");
+}
+
+sub remove_cfs_module {
+    &func_begin("remove_cfs_module");
+    &execute("/sbin/rmmod conquest");
+}
+
+
+sub correct_cfs_module_insert_case {
+    local($line) = 0;
+
+    &case_begin("correct cfs module insert case");
+    
+    &insert_cfs_module;
+    $line = `grep conquest /proc/modules`;
+    if (!$line) {
+	&case_failed;
+	die("conquest module insertion failed");
+    }
+    
+    &case_passed;
+}
+
+
+sub correct_cfs_module_remove_case {
+    local($line) = 0;
+
+    &case_begin("correct cfs module remove case");
+    
+    &remove_cfs_module;
+    $line = `grep conquest /proc/modules`;
+    if ($line) {
+	&case_failed;
+	die("conquest module removal failed");
+    }
+
+    &case_passed;
+}
+
+
+sub module_test {
+    &test_begin("module insert/remove test");
+
+    &correct_cfs_module_insert_case;
+    &correct_cfs_module_remove_case;
+
+    &test_passed;
+}

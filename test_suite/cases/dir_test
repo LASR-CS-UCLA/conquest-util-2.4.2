@@ -1,0 +1,215 @@
+#!/usr/bin/perl
+require "../lib/test_lib.pl";
+require "../cases/mount_test";
+
+sub check_correct_dir_op {
+    local($condition);
+
+    # change directory
+    &change_dir($g_test_dir_path);
+
+    # look for the lost+found directory
+    &dir_presence_or_error("lost+found", "lost+found directory not found");
+    $condition = "file system creation";
+    &check_link_count("lost+found", 2, $condition);
+    &check_link_count(".", 3, $condition);
+
+    # create a directory and check for link count
+    &make_dir("dir");
+    &dir_presence_or_error("dir", "unable to create dir");
+    $condition = "dir creation";
+    &check_link_count("dir", 2, $condition);
+    &check_link_count(".", 4, $condition);
+
+    # rm directory
+    &remove_dir("dir");
+    &dir_absence_or_error("dir", "unable to remove dir");
+    &check_link_count(".", 3, "after removing dir");
+
+    # create a directory again and check for link count
+    &make_dir("dir");
+    &dir_presence_or_error("dir", "unable to create dir");
+    $condition = "dir creation";
+    &check_link_count("dir", 2, $condition);
+    &check_link_count(".", 4, $condition);
+    
+    # move the directory within the same directory and check for link count
+    &move_file("dir", "dir2");
+    &dir_presence_or_error("dir2", "unable to move dir");
+    &dir_absence_or_error("dir", "unable to move dir");
+    $condition = "after moving dir to dir2";
+    &check_link_count("dir2", 2, $condition);
+    &check_link_count(".", 4, $condition);
+    
+    # move the directory back and check for link count
+    &move_file("dir2", "dir");
+    &dir_presence_or_error("dir", "unable to move dir2");
+    &dir_absence_or_error("dir2", "unable to move dir2");
+    $condition = "after moving dir2 to dir";
+    &check_link_count("dir", 2, $condition);
+    &check_link_count(".", 4, $condition);
+    
+    # create a subdirectory under dir
+    &change_dir("dir");
+    &check_link_count(".", 2, "sub directory link count error");
+    &make_dir("sub_dir");
+    &dir_presence_or_error("sub_dir", "unable to create sub_dir");
+    $condition = "sub_dir creation";
+    &check_link_count("sub_dir", 2, $condition);
+    &check_link_count(".", 3, $condition);
+    
+    # rm the sub_dir under dir
+    &remove_dir("sub_dir");
+    &dir_absence_or_error("sub_dir", "unable to remove sub_dir");
+    &check_link_count(".", 2, "after removing sub_dir");
+    
+    # create the sub_dir under dir
+    &make_dir("sub_dir");
+    &dir_presence_or_error("sub_dir", "unable to create sub_dir");
+    $condition = "sub_dir creation";
+    &check_link_count("sub_dir", 2, $condition);
+    &check_link_count(".", 3, $condition);
+    
+    # mv the sub_dir to ..
+    &move_file("sub_dir", "..");
+    &dir_absence_or_error("sub_dir", "unable to move sub_dir");
+    &dir_presence_or_error("../sub_dir", "unable to move sub_dir");
+    $condition = "after moving sub_dir to root";
+    &check_link_count(".", 2, $condition);
+    &check_link_count("..", 5, $condition);
+    &check_link_count("../sub_dir", 2, $condition);
+    
+    # mv the ../sub_dir back
+    &move_file("../sub_dir", ".");
+    &dir_presence_or_error("sub_dir", "unable to move sub_dir");
+    &dir_absence_or_error("../sub_dir", "unable to move sub_dir");
+    $condition = "after moving sub_dir to dir";
+    &check_link_count(".", 3, $condition);
+    &check_link_count("..", 4, $condition);
+    &check_link_count("sub_dir", 2, $condition);
+    
+    # cd multiple levels of directory
+    &change_dir("..");
+    &change_dir("dir/sub_dir");
+    
+    # rm -fr
+    &change_dir("..");
+    &execute("rm -fr dir");
+    &dir_absence_or_error("dir", "unable to perform rm -fr");
+}
+
+sub check_incorrect_dir_op {
+    # create duplicate directory
+    &change_dir($g_test_dir_path);
+    &make_dir("dir");
+    &execute_should_fail("mkdir dir");
+    
+    # rm non empty directory
+    &make_dir("dir/sub_dir");
+    &execute_should_fail("rmdir dir");
+    
+    # rm non existing file
+    &execute_should_fail("rm bogus");
+    
+    # mv a dir to itself
+    &execute_should_fail("mv dir dir");
+    
+	# access directory
+    &execute_should_fail("cat dir");
+    &execute_should_fail("cat > dir");
+}
+
+sub memory_only_correct_dir_op_case {
+    &case_begin("memory only correct directory operation case");
+    &create_memory_only_cfs;
+    &insert_cfs_module;
+    &mount_memory_only_cfs;
+    
+    &check_correct_dir_op;
+    
+    # clean up
+    &execute("rm -fr $g_test_dir_path/*");
+    &change_dir("$g_test_dir_path/..");
+    &umount_cfs;
+    &remove_cfs_module;
+    &case_passed;
+}
+
+# this test case should not matter, since all metadata are stored in core
+sub memory_and_disk_correct_dir_op_case {
+    &case_begin("memory and disk correct directory operation case");
+    &create_memory_and_disk_cfs;
+    &insert_cfs_module;
+    &mount_memory_and_disk_cfs;
+    
+    &check_correct_dir_op;
+
+    # clean up
+    &execute("rm -fr $g_test_dir_path/*");
+    &change_dir("$g_test_dir_path/..");
+    &umount_cfs;
+    &remove_cfs_module;
+    &case_passed;
+}
+
+sub memory_only_incorrect_dir_op_case {
+    &case_begin("memory only incorrect directory operation case");
+    &create_memory_only_cfs;
+    &insert_cfs_module;
+    &mount_memory_only_cfs;
+    
+    &check_incorrect_dir_op;
+    
+    # clean up
+    &execute("rm -fr $g_test_dir_path/*");
+    &change_dir("$g_test_dir_path/..");
+    &umount_cfs;
+    &remove_cfs_module;
+    &case_passed;
+}
+
+# this test case should not matter, since all metadata are stored in core
+sub memory_and_disk_incorrect_dir_op_case {
+    &case_begin("memory and disk incorrect directory operation case");
+    &create_memory_and_disk_cfs;
+    &insert_cfs_module;
+    &mount_memory_and_disk_cfs;
+    
+    &check_incorrect_dir_op;
+    
+    # clean up
+    &execute("rm -fr $g_test_dir_path/*");
+    &change_dir("$g_test_dir_path/..");
+    &umount_cfs;
+    &remove_cfs_module;
+    &case_passed;
+}
+
+sub ext2_dir_op_case {
+    &case_begin("ext2 directory operation case");
+
+    &change_dir("$g_test_dir_path");
+    &make_dir("lost+found");
+    &check_correct_dir_op;
+    &execute("rm -fr $g_test_dir_path/*");
+
+    &change_dir("$g_test_dir_path");
+    &make_dir("lost+found");
+    &check_incorrect_dir_op;
+    &execute("rm -fr $g_test_dir_path/*");
+
+    &case_passed;
+}
+
+sub dir_test {
+    &test_begin("directory test");
+    &setup_test_dir;
+
+    &ext2_dir_op_case;
+    &memory_only_correct_dir_op_case;
+    &memory_and_disk_correct_dir_op_case;
+    &memory_only_incorrect_dir_op_case;
+    &memory_and_disk_incorrect_dir_op_case;
+    
+    &test_passed;
+}
