@@ -18,6 +18,9 @@ conquest_initialize(const char *ssd_device_name, io_manager *ssd_manager,
   conquest_file_system *fs;
   conquest_super_block *super;
   char *buf = NULL;
+  unsigned long bits_per_ssd_block;
+  unsigned long n_bbmap_blocks; 
+  int i, j;
 
   if (!param || (disk_device_name && !param->disk_block_count)) {
     return CONQUEST_ET_INVALID_ARGUMENT;
@@ -67,8 +70,20 @@ conquest_initialize(const char *ssd_device_name, io_manager *ssd_manager,
     }
     /* the disk stores only the super block */
     conquest_mark_block_bitmap(fs->block_map, CONQUEST_SUPER_BLOCK);
-
     super->disk_free_block_count -= 1;
+
+    bits_per_ssd_block = super->ssd_block_size*8;
+    n_bbmap_blocks 
+      = super->disk_block_count / bits_per_ssd_block 
+      + !((super->disk_block_count % bits_per_ssd_block) == 0);
+
+    for (i = 0, j = CONQUEST_SUPER_BLOCK + 1; 
+	 i < n_bbmap_blocks; 
+	 i++, j++) {
+      conquest_mark_block_bitmap(fs->block_map, j);
+    }
+    super->disk_free_block_count -= n_bbmap_blocks;
+
 
     retval = disk_manager->open(disk_device_name, IO_FLAG_RW, &fs->disk);
     if (retval) {
